@@ -6,7 +6,7 @@
 
 A SysteMirage desk holds its model as a graph. This note proposes the desk's native way to read and write that graph, for people and for AI agents. Text in an outside standard (SysML v2 for system models) is produced when the model leaves the desk.
 
-The note covers the abstract syntax, candidate concrete syntaxes, operation batches, reads, cross-desk links, versioning and round trips. It is design only: there is no parser, validator or conformance suite yet, and none of the examples has been run through a tool. The SysML v2 snippets are illustrative and still need checking with a conforming parser.
+The note covers the abstract syntax, candidate concrete syntaxes, operation batches, reads, cross-desk links, the formal grammar, versioning and round trips. It is design only: there is no parser, validator or conformance suite yet, and none of the examples has been run through a parser. The SysML v2 snippets are illustrative and still need checking with a conforming parser.
 
 Words used here: **must** marks a rule the proposal depends on; **proposed** marks a choice that section 14 asks reviewers to confirm.
 
@@ -14,16 +14,26 @@ Words used here: **must** marks a rule the proposal depends on; **proposed** mar
 
 ### Goals
 
-| # | Requirement (issue #1) | What it means for the design | Sections |
-|---|---|---|---|
-| R1 | Graph-native | Every construct is one node record, one edge record, or one field of a record. Stable ids survive rename and move. | 3, 7 |
-| R2 | Agent-friendly | Few line shapes, no nesting, local edits stay local, refusals say what to change. | 5, 9 |
-| R3 | Op-based writes | A change is a typed, atomic batch of ops against a known revision. | 9 |
-| R4 | Lossless round trip | Each profile maps to its desk's exchange format, with the gaps written down. | 13 |
-| R5 | Token-efficient reads | Compact replies, limited by scope, depth and profile, with paging. | 10 |
-| R6 | Versioned | The core and each profile carry a version and follow one change policy. | 12 |
-| R7 | One core, many desks | A small shared core plus per-desk profiles. | 3, 8 |
-| R8 | Cross-desk edges | One way to write a link to another desk's element. | 11 |
+Three primary requirements come first, in priority order.
+
+| Priority | Primary requirement | Definition |
+|---|---|---|
+| 1 | Token efficiency | The fewest tokens to read, and to write, a change. |
+| 2 | Accuracy | Every text has one unambiguous parse; round trips are lossless; an edit cannot silently corrupt the graph (validation, stable ids, base revision). |
+| 3 | Grammar standards | A formal, published specification (EBNF, ABNF or similar), versioning, conformance tests, and alignment with existing standards (SysML v2/KerML, GQL, JSON Schema) where they fit. |
+
+The eight requirements of issue #1 sit under them:
+
+| # | Requirement (issue #1) | Primary | Also serves | What it means for the design | Sections |
+|---|---|---|---|---|---|
+| R1 | Graph-native | Accuracy | Token efficiency | Every construct is one node record, one edge record, or one field of a record. Stable ids survive rename and move. | 3, 7 |
+| R2 | Agent-friendly | Accuracy | Token efficiency | Few line shapes, no nesting, local edits stay local, refusals say what to change. | 5, 9 |
+| R3 | Op-based writes | Accuracy | Token efficiency | A change is a typed, atomic batch of ops against a known revision. | 9 |
+| R4 | Lossless round trip | Accuracy | Grammar standards | Each profile maps to its desk's exchange format, with the gaps written down. | 13 |
+| R5 | Token-efficient reads | Token efficiency | | Compact replies, limited by scope, depth and profile, with paging. | 10 |
+| R6 | Versioned | Grammar standards | Accuracy | The core and each profile carry a version and follow one change policy. | 12 |
+| R7 | One core, many desks | Grammar standards | Token efficiency | A small shared core plus per-desk profiles; the core is learned once. | 3, 8 |
+| R8 | Cross-desk edges | Accuracy | Grammar standards | One way to write a link to another desk's element, by stable id. | 11 |
 
 ### Non-goals
 
@@ -171,13 +181,50 @@ package <p1> Plant {
 | Easy to parse strictly | very (line based) | very (off-the-shelf) | needs a full grammar |
 | Familiar to modellers | no | no | yes |
 
-Character counts of the three blocks above, from a script: A 384, B 848, C 448. Characters are not tokens, and one small example is not a benchmark. A token measurement on real desk reads is needed (open decision 12).
+### Size measurement
+
+These are **proxy counts, not model tokens**: no tokenizer was available where this draft was written. The blocks are counted as printed above, without code fences or a final newline. *Words* are whitespace-separated. *Lexical tokens* count each run of ASCII letters as one, each run of digits as one and each other non-space character as one; spaces and line breaks count zero.
+
+| Reading the whole example | A lines | B JSON | C keyword |
+|---|---|---|---|
+| Characters | 383 | 847 | 447 |
+| Words | 75 | 20 | 71 |
+| Lexical tokens | 131 | 506 | 130 |
+
+The write cost is for one change, the value of attribute `mass` from 4.2 to 4.5, as lexical tokens (characters in brackets). Only text the writer must produce is counted; batch headers, tool-call wrappers and replies are left out.
+
+| What the writer produces | A lines | B JSON | C keyword |
+|---|---|---|---|
+| Id-addressed op | 8 (16) | 32 (44) | no op form |
+| Text replacement: old line and new line | 34 (108) | 120 (214) | 32 (94) |
+| Whole block again | 131 (383) | 506 (847) | 130 (447) |
+
+The A op is `set a2 value=4.5`. The B op is `{"op":"set","id":"a2","props":{"value":4.5}}`. A replacement line is counted without its indentation or trailing comma.
+
+What the numbers do and do not show:
+
+- A and C read about the same. C has more characters and A one more lexical token, so this example does not separate them.
+- B is much larger on lexical tokens. Real tokenizers merge common punctuation runs, so the proxy probably overstates B's gap. Words understate B, which has few spaces.
+- The small write comes from addressing a record by id, not from shorter lines: a text replacement costs about the same in A and C.
+- One small example is not a benchmark. Real-tokenizer counts on realistic desk reads and writes are still needed (open decision 12).
 
 ## 6. Recommendation
 
+The candidates are scored against the three primary requirements: 3 is best, 1 is worst. The scores are judgements from this one example and the syntax properties in section 5.
+
+| Primary requirement (priority) | A lines | B JSON | C keyword | Best |
+|---|---|---|---|---|
+| Token efficiency (1) | **3**: 131 to read, 8 to write the change | **1**: 506 to read, 32 to write | **2**: 130 to read, but no op form; 32 to replace a line | A |
+| Accuracy (2) | **3**: line based; references and edits by id, checked against a base revision | **3**: the same records and ops, read by any JSON parser | **1**: references by name, ownership by nesting, text edits with no base revision | A and B |
+| Grammar standards (3) | **1**: a new grammar, to be specified and tested from nothing | **3**: JSON (RFC 8259) with JSON Schema; only the record meanings are new | **2**: familiar SysML v2 keywords, but the subset would still need its own specification | B |
+
+Form A wins on token efficiency, shares first place on accuracy and is last on grammar standards. The requirements are in priority order, so A is the native form, and its weak score is work to do: a published grammar and a conformance suite (section 12). B keeps the standards strength as an exact encoding of A. A and C read at nearly the same size, so the choice between them rests on writes and accuracy, not on reads.
+
 **Proposed: form A, one element or one typed edge per line, keyed by stable id, as the native form for reads and writes. Form B is an exact, mechanical JSON encoding of the same records and ops, for tool interfaces. Op batches are typed op lines (or the same ops in JSON) against a base revision. SysML v2 stays the exchange form and is not used as the edit form.**
 
-JSON is justified only as an encoding: agent tool calls and service APIs already carry JSON and can validate it against a schema. It adds no meaning of its own, and a conformance test must show that A to B to A is identical.
+JSON is justified only as an encoding: agent tool calls and service APIs already carry JSON and can validate it against a schema. It adds no meaning of its own, and a conformance test must show that A to B to A is identical. An op in JSON is an object with `op` and the same field names as a record, as in the example in section 5 (draft).
+
+How the recommendation meets each issue requirement:
 
 | Requirement | How the recommendation meets it |
 |---|---|
@@ -258,7 +305,7 @@ Paths are needed because two usages of one definition share the definition's por
 
 ## 8. Core and profiles: worked example
 
-In every line the **shape** (id, kind, name, type, owner, ends) and the reference forms are core. The kind words and property keys marked with a profile name are that profile's vocabulary.
+In every line the **shape** (id, kind, name, type, owner, ends) and the reference forms are core. The kind words and property keys marked with a profile name are that profile's vocabulary. The trailing `#` notes in these blocks are for the reader of this note and are not part of the grammar.
 
 ### Systems desk
 
@@ -503,7 +550,87 @@ x1 allocate r2 -> @circuits/q1 in p1 seenRev=17
 x3 satisfy @mechanisms/m3 -> r3 in p1 pin=9
 ```
 
-## 12. Versioning
+## 12. Grammar specification and versioning
+
+### Formal specification
+
+**Proposed:** the normative grammar of form A and its op lines is written in ABNF (RFC 5234, with the case-sensitive strings of RFC 7405). ABNF is a published standard suited to line-based text, and it states spaces and line ends exactly. Form B and the JSON ops are specified by JSON Schema. Both files are published with the grammar, in this repository, under the same version number. Where this note and those files differ, the files win.
+
+### Draft ABNF sketch
+
+This is a **draft** of the core line and op forms only. It has not been run through an ABNF tool. Read requests and replies to batches are not covered.
+
+```abnf
+document   = %s"#doc" *(SP field) LF *((record / stub / comment) LF)
+batch      = %s"#batch" *(SP field) LF *(comment LF)
+             1*100(op LF *(comment LF))
+
+record     = element / edge
+element    = local SP kind SP name [SP ":" SP ref] SP %s"in" SP owner
+             *(SP assign)
+edge       = local SP kind SP ref SP "->" SP ref SP %s"in" SP owner
+             *(SP assign)
+
+op         = %s"add" SP element
+           / %s"set" SP local 1*(SP assign)
+           / %s"link" SP edge
+           / %s"unlink" SP local
+           / %s"move" SP local SP %s"in" SP owner
+           / %s"retire" SP local
+
+stub       = %s"stub" SP id SP kind SP name
+comment    = "#" *%x20-10FFFF
+field      = key "=" (string / 1*(ALPHA / DIGIT / "." / "/" / "," / "-" / "_"))
+assign     = key "=" value
+value      = json-value / ref
+
+local      = id / alias               ; a record on this desk
+owner      = "/" / local
+ref        = ["@" desk "/"] id *("." id) / alias / library
+library    = plain-id 1*("::" plain-id)
+alias      = "$" plain-id
+id         = plain-id / quoted
+name       = plain-id / quoted        ; "_" means unnamed
+plain-id   = (ALPHA / "_") *(ALPHA / DIGIT / "_")
+quoted     = "'" 1*qchar "'"
+qchar      = %x20-26 / %x28-5B / %x5D-10FFFF / "\" ("'" / "\")
+kind       = word ["." word]          ; profile.kind
+word       = ALPHA *(ALPHA / DIGIT / "-")
+desk       = 1*(ALPHA / DIGIT / "-" / "_")
+key        = ALPHA *(ALPHA / DIGIT / "_")
+
+string     = <JSON string, RFC 8259>
+json-value = <JSON string, number, true, false, null or array, one line>
+```
+
+Rules the ABNF does not state by itself:
+
+- `true`, `false`, `null` and `stub` are reserved: they are never plain ids. In a value, the three literals are always literals.
+- A line is an edge when its fourth token is `->`, and otherwise an element.
+- Exactly one space separates tokens. A record can still vary in property order, optional quoting and JSON value spelling, so a canonical form for these is still to be written.
+- Aliases are valid only inside a batch.
+
+### Conformance tests
+
+The test cases are published with the grammar and versioned with it. Each case is data, so any implementation can run it:
+
+- valid text and the expected records as JSON;
+- records as JSON and the expected canonical text, including A to B to A;
+- invalid text and the expected refusal code, line and column;
+- a starting graph and a batch, with the expected result graph or refusals (stale base, conflict, dangling reference and so on);
+- per profile, export and import cases against its exchange format (section 13).
+
+A parser or desk conforms to a version when it passes every case of that version. No cases exist yet.
+
+### Alignment with existing standards
+
+| Standard | Where the grammar aligns | Where it does not |
+|---|---|---|
+| SysML v2 and KerML (OMG) | Ids print as short names; quoted names and `::` library names follow its spelling; the `sys` profile maps construct by construct (section 13). | Form A is not SysML v2 text, and covers only part of it. |
+| GQL (ISO/IEC 39075) | The same property-graph model: nodes, directed edges, a kind like a label, named properties. | Not its statement syntax. A mapping to GQL graph types is not written. |
+| JSON Schema (2020-12) | Specifies form B, JSON ops and profile value types. | Cannot express graph rules such as dangling references; the validator checks those. |
+
+### Versioning
 
 The grammar version is the core version plus the version of each profile in use, each in `MAJOR.MINOR` form following semantic versioning (a patch level covers editorial fixes only). This draft is `0.x`: anything may change.
 
@@ -593,5 +720,6 @@ The grammar version is the core version plus the version of each profile in use,
 9. How long is the deprecation window for a previous major version?
 10. When may an import retire records that are absent from the incoming text?
 11. Is the platform model its own profile or an extension of `sys`?
-12. Which measurements (tokens, edit success rate, refusal recovery) must form A pass against B and C before it is adopted?
+12. Section 5 has only proxy counts on one small example. What must form A pass against B and C before it is adopted: real-tokenizer counts on realistic desk reads and writes, edit success rate, refusal recovery?
 13. Which profile comes second after `sys`, as the test that the core is really shared?
+14. Is ABNF the normative notation for form A, with JSON Schema for the JSON encoding?
