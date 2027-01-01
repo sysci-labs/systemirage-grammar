@@ -55,6 +55,63 @@ package SysteMirageGrammarStructure {
     part def CircuitsCodec :> ExchangeCodec {
         attribute :>> exchangeFormat = "KiCad files or netlist";
     }
+    attribute def RepositoryReference {
+        attribute url : String;
+        attribute 'ref' : String;
+    }
+    attribute def PinnedDeskRevision {
+        attribute desk : String;
+        attribute pinnedRev : String;
+    }
+    attribute def RepositoryTag {
+        attribute url : String;
+        attribute tag : String;
+    }
+    part def ProjectElement :> Element {
+        attribute isPublic : Boolean = false;
+    }
+    abstract part def ProjectProgressElement :> ProjectElement;
+    part def ProjectGoal :> ProjectProgressElement {
+        attribute summary : String[0..1];
+    }
+    part def ProjectMilestone :> ProjectProgressElement {
+        attribute summary : String[0..1];
+        attribute date : String[0..1];
+    }
+    part def ProjectRisk :> ProjectElement {
+        attribute summary : String;
+        attribute mitigation : String[0..1];
+        attribute approvalRef : String[0..1];
+        attribute closed : Boolean = false;
+    }
+    part def ProjectDecision :> ProjectElement {
+        attribute summary : String;
+        attribute date : String;
+        attribute reason : String;
+        attribute approvalRef : String;
+        ref supersedes : ProjectDecision[0..1];
+    }
+    part def ProjectBaseline :> ProjectElement {
+        attribute deskRevisions : PinnedDeskRevision[*];
+        attribute repositoryTags : RepositoryTag[*];
+        attribute approvalRef : String;
+    }
+    part def Project :> ProjectElement {
+        attribute summary : String[0..1];
+        attribute repositories : RepositoryReference[*];
+    }
+    part def ProjectCrossDeskLink :> TypedEdge {
+        attribute targetName : String;
+        attribute pinnedRev : String;
+        attribute isPublic : Boolean = false;
+    }
+    part def ProjectExportCodec :> ExchangeCodec {
+        attribute :>> exchangeFormat = "Markdown README section and status page";
+    }
+    part def ProjectProfile :> Profile {
+        attribute :>> profileName = "project";
+        part :>> codec : ProjectExportCodec;
+    }
     abstract part def Profile {
         attribute profileName : String;
         attribute version : String;
@@ -146,6 +203,26 @@ package SysteMirageGrammarStructure {
         satisfy SysteMirageGrammarRequirements::grammar::accuracy::roundTrip;
         satisfy SysteMirageGrammarRequirements::grammar::accuracy::roundTrip::sysmlFirst;
         satisfy SysteMirageGrammarRequirements::grammar::accuracy::roundTrip::scopedImportRetire;
+    }
+    part projectProfile : ProjectProfile {
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectMap;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectLinks;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectProgress;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectRisks;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectDecisions;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::appendOnlyDecisions;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::sharedDecisionApproval;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectBaselines;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectPromotion;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectVisibility;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::excludedProjectContent;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::excludedProjectContent::noProjectBinaryFiles;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::excludedProjectContent::noProjectOpenQuestions;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::excludedProjectContent::noProjectLessons;
+    }
+    part projectExportCodec : ProjectExportCodec {
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectExports;
     }
     part grammarSystem : GrammarSystem {
         satisfy SysteMirageGrammarRequirements::grammar;
@@ -337,6 +414,70 @@ package SysteMirageGrammarRequirements {
                     doc /* A profile may extend another profile, and the platform model shall use a platform profile that extends the systems profile. */
                 }
             }
+            requirement <'SG-R-43'> projectProfile {
+                attribute requirementId = "SG-R-43";
+                doc /* The grammar shall provide a thin project profile on the shared core for one project desk per project, with the kinds project, goal, milestone, risk, decision and baseline, addressed by name by default and identified internally by stable ids according to SG-R-34 through SG-R-42. */
+                requirement <'SG-R-44'> projectMap {
+                    attribute requirementId = "SG-R-44";
+                    doc /* The project shall serve as the project's map and entry point, with optional links to zero or more system desks, domain desks, repositories and deploys, referencing each repository by URL and ref. */
+                }
+                requirement <'SG-R-45'> projectLinks {
+                    attribute requirementId = "SG-R-45";
+                    doc /* The project profile shall record each cross-desk link with the far element name, resolved to and stored with its stable id, and a pinned revision, and shall retain the link when its target is unreachable. */
+                }
+                requirement <'SG-R-46'> projectProgress {
+                    attribute requirementId = "SG-R-46";
+                    doc /* The project desk shall store no status text on goals or milestones and shall derive their status from linked baselines and verification results. */
+                }
+                requirement <'SG-R-47'> projectRisks {
+                    attribute requirementId = "SG-R-47";
+                    doc /* The project desk shall allow agents to stage risks with an optional approval reference and shall retain a risk's history when the risk is closed. */
+                }
+                requirement <'SG-R-48'> projectDecisions {
+                    attribute requirementId = "SG-R-48";
+                    doc /* The project desk shall record a decision only when it changes no model or spans several desks, with its date, reason and a required approval reference; a decision affecting a single desk shall live only in that desk's Save log. */
+                }
+                requirement <'SG-R-49'> appendOnlyDecisions {
+                    attribute requirementId = "SG-R-49";
+                    doc /* The project desk shall change a saved decision only by adding a new decision that supersedes it, retaining the original decision and its history. */
+                }
+                requirement <'SG-R-50'> sharedDecisionApproval {
+                    attribute requirementId = "SG-R-50";
+                    doc /* The project profile shall allow one project decision to approve several desk Saves, each of which shall cite that decision as its approval reference. */
+                }
+                requirement <'SG-R-51'> projectBaselines {
+                    attribute requirementId = "SG-R-51";
+                    doc /* The project profile shall record each baseline as a name, the pinned revision of each desk, the repository tag and a required approval reference, without notes or artefacts. */
+                }
+                requirement <'SG-R-52'> projectPromotion {
+                    attribute requirementId = "SG-R-52";
+                    doc /* The project desk shall promote a lasting outcome only as a staged element followed by the owner's Save, never automatically, and the promoted text shall stand alone after its Atelier source expires. */
+                }
+                requirement <'SG-R-53'> projectVisibility {
+                    attribute requirementId = "SG-R-53";
+                    doc /* The project profile shall give every element a public flag that is private by default. */
+                }
+                requirement <'SG-R-54'> projectExports {
+                    attribute requirementId = "SG-R-54";
+                    doc /* The project desk shall generate the README section and the status page in Markdown from its graph at the boundary, and these generated outputs shall not be hand-edited as the record. */
+                }
+                requirement <'SG-R-55'> excludedProjectContent {
+                    attribute requirementId = "SG-R-55";
+                    doc /* The project desk shall not hold task state, to-dos, session notes, chat transcripts, tickets' content, run logs, secrets or credentials, copies of other desks' model content, or code. */
+                    requirement <'SG-R-56'> noProjectBinaryFiles {
+                        attribute requirementId = "SG-R-56";
+                        doc /* The project desk shall not hold binary files; this exclusion applies only to the project desk. */
+                    }
+                    requirement <'SG-R-57'> noProjectOpenQuestions {
+                        attribute requirementId = "SG-R-57";
+                        doc /* The project desk shall not hold open questions, which stay in Atelier; a question that blocks the project becomes a risk, and an answered question becomes a decision. */
+                    }
+                    requirement <'SG-R-58'> noProjectLessons {
+                        attribute requirementId = "SG-R-58";
+                        doc /* The project desk shall not hold lessons, which stay in the memory system; a binding lesson is promoted as a decision or a requirement. */
+                    }
+                }
+            }
         }
     }
 }
@@ -388,4 +529,20 @@ package SysteMirageGrammarTraces {
     #derivation connection idFormAcceptedDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::idFormAccepted to SysteMirageGrammarRequirements::grammar::accuracy;
     #derivation connection crossDeskNameResolutionDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::crossDeskLinks::crossDeskNameResolution to SysteMirageGrammarRequirements::grammar::sharedCore::crossDeskLinks;
     #derivation connection edgeAddressingDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing::edgeAddressing to SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing;
+    #derivation connection projectProfileDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile to SysteMirageGrammarRequirements::grammar::sharedCore;
+    #derivation connection projectMapDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectMap to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection projectLinksDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectLinks to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection projectProgressDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectProgress to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection projectRisksDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectRisks to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection projectDecisionsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectDecisions to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection appendOnlyDecisionsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::appendOnlyDecisions to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection sharedDecisionApprovalDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::sharedDecisionApproval to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection projectBaselinesDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectBaselines to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection projectPromotionDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectPromotion to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection projectVisibilityDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectVisibility to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection projectExportsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::projectExports to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection excludedProjectContentDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::excludedProjectContent to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile;
+    #derivation connection noProjectBinaryFilesDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::excludedProjectContent::noProjectBinaryFiles to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::excludedProjectContent;
+    #derivation connection noProjectOpenQuestionsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::excludedProjectContent::noProjectOpenQuestions to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::excludedProjectContent;
+    #derivation connection noProjectLessonsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::excludedProjectContent::noProjectLessons to SysteMirageGrammarRequirements::grammar::sharedCore::projectProfile::excludedProjectContent;
 }
