@@ -104,13 +104,55 @@ package SysteMirageGrammarStructure {
         part jsonEncoding : JsonEncoding;
         part exchangeCodecs : ExchangeCodec[*];
     }
-    part lineForm : LineForm;
-    part jsonEncoding : JsonEncoding;
-    part opBatch : OpBatch;
-    part systemsProfile : SystemsProfile;
-    part circuitsProfile : CircuitsProfile;
-    part exchangeCodec : ExchangeCodec;
-    part grammarSystem : GrammarSystem;
+    part lineForm : LineForm {
+        satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency;
+        satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::nativeLineForm;
+        satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::readTokenTarget;
+        satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::writeTokenTarget;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::easyToGenerate;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::uniqueParse;
+        satisfy SysteMirageGrammarRequirements::grammar::grammarStandards::normativeAntlr;
+    }
+    part jsonEncoding : JsonEncoding {
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::jsonEncoding;
+        satisfy SysteMirageGrammarRequirements::grammar::grammarStandards::jsonSchema;
+    }
+    part opBatch : OpBatch {
+        satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::localEdits;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::validation;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::actionableErrors;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::typedOpBatches;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::revisions;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::revisions::rebaseConflicts;
+    }
+    part systemsProfile : SystemsProfile {
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileExtension;
+    }
+    part circuitsProfile : CircuitsProfile {
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileOrder;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles;
+    }
+    part exchangeCodec : ExchangeCodec {
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::roundTrip;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::roundTrip::sysmlFirst;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::roundTrip::scopedImportRetire;
+    }
+    part grammarSystem : GrammarSystem {
+        satisfy SysteMirageGrammarRequirements::grammar;
+        satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::scopedReads;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::stableIds;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::stableIds::idLifecycle;
+        satisfy SysteMirageGrammarRequirements::grammar::grammarStandards;
+        satisfy SysteMirageGrammarRequirements::grammar::grammarStandards::conformance;
+        satisfy SysteMirageGrammarRequirements::grammar::grammarStandards::versioning;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::coreGraph;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::coreEdgeKinds;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::quantities;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::crossDeskLinks;
+    }
 }
 
 package SysteMirageGrammarRequirements {
@@ -254,73 +296,41 @@ package SysteMirageGrammarRequirements {
 }
 
 package SysteMirageGrammarTraces {
+    abstract connection def RequirementDerivation {
+        doc /* Connects a derived requirement to the parent requirement it derives from. */
+    }
     private import Requirements::*;
-    #derivation connection tokenEfficiencyDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency to SysteMirageGrammarRequirements::grammar;
-    #derivation connection nativeLineFormDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::nativeLineForm to SysteMirageGrammarRequirements::grammar::tokenEfficiency;
-    #derivation connection readTokenTargetDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::readTokenTarget to SysteMirageGrammarRequirements::grammar::tokenEfficiency;
-    #derivation connection writeTokenTargetDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::writeTokenTarget to SysteMirageGrammarRequirements::grammar::tokenEfficiency;
-    #derivation connection localEditsDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::localEdits to SysteMirageGrammarRequirements::grammar::tokenEfficiency;
-    #derivation connection scopedReadsDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::scopedReads to SysteMirageGrammarRequirements::grammar::tokenEfficiency;
-    #derivation connection accuracyDerivation connect SysteMirageGrammarRequirements::grammar::accuracy to SysteMirageGrammarRequirements::grammar;
-    #derivation connection easyToGenerateDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::easyToGenerate to SysteMirageGrammarRequirements::grammar::accuracy;
-    #derivation connection uniqueParseDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::uniqueParse to SysteMirageGrammarRequirements::grammar::accuracy;
-    #derivation connection validationDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::validation to SysteMirageGrammarRequirements::grammar::accuracy;
-    #derivation connection actionableErrorsDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::actionableErrors to SysteMirageGrammarRequirements::grammar::accuracy;
-    #derivation connection typedOpBatchesDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::typedOpBatches to SysteMirageGrammarRequirements::grammar::accuracy;
-    #derivation connection revisionsDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::revisions to SysteMirageGrammarRequirements::grammar::accuracy;
-    #derivation connection rebaseConflictsDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::revisions::rebaseConflicts to SysteMirageGrammarRequirements::grammar::accuracy::revisions;
-    #derivation connection stableIdsDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::stableIds to SysteMirageGrammarRequirements::grammar::accuracy;
-    #derivation connection idLifecycleDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::stableIds::idLifecycle to SysteMirageGrammarRequirements::grammar::accuracy::stableIds;
-    #derivation connection jsonEncodingDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::jsonEncoding to SysteMirageGrammarRequirements::grammar::accuracy;
-    #derivation connection roundTripDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::roundTrip to SysteMirageGrammarRequirements::grammar::accuracy;
-    #derivation connection sysmlFirstDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::roundTrip::sysmlFirst to SysteMirageGrammarRequirements::grammar::accuracy::roundTrip;
-    #derivation connection scopedImportRetireDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::roundTrip::scopedImportRetire to SysteMirageGrammarRequirements::grammar::accuracy::roundTrip;
-    #derivation connection grammarStandardsDerivation connect SysteMirageGrammarRequirements::grammar::grammarStandards to SysteMirageGrammarRequirements::grammar;
-    #derivation connection normativeAntlrDerivation connect SysteMirageGrammarRequirements::grammar::grammarStandards::normativeAntlr to SysteMirageGrammarRequirements::grammar::grammarStandards;
-    #derivation connection jsonSchemaDerivation connect SysteMirageGrammarRequirements::grammar::grammarStandards::jsonSchema to SysteMirageGrammarRequirements::grammar::grammarStandards;
-    #derivation connection conformanceDerivation connect SysteMirageGrammarRequirements::grammar::grammarStandards::conformance to SysteMirageGrammarRequirements::grammar::grammarStandards;
-    #derivation connection versioningDerivation connect SysteMirageGrammarRequirements::grammar::grammarStandards::versioning to SysteMirageGrammarRequirements::grammar::grammarStandards;
-    #derivation connection sharedCoreDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore to SysteMirageGrammarRequirements::grammar;
-    #derivation connection coreGraphDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::coreGraph to SysteMirageGrammarRequirements::grammar::sharedCore;
-    #derivation connection coreEdgeKindsDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::coreEdgeKinds to SysteMirageGrammarRequirements::grammar::sharedCore;
-    #derivation connection quantitiesDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::quantities to SysteMirageGrammarRequirements::grammar::sharedCore;
-    #derivation connection crossDeskLinksDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::crossDeskLinks to SysteMirageGrammarRequirements::grammar::sharedCore;
-    #derivation connection deskProfilesDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles to SysteMirageGrammarRequirements::grammar::sharedCore;
-    #derivation connection profileOrderDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileOrder to SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles;
-    #derivation connection profileExtensionDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileExtension to SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles;
-    satisfy SysteMirageGrammarRequirements::grammar by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency by SysteMirageGrammarStructure::lineForm;
-    satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::nativeLineForm by SysteMirageGrammarStructure::lineForm;
-    satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::readTokenTarget by SysteMirageGrammarStructure::lineForm;
-    satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::writeTokenTarget by SysteMirageGrammarStructure::lineForm;
-    satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::localEdits by SysteMirageGrammarStructure::opBatch;
-    satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::scopedReads by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::easyToGenerate by SysteMirageGrammarStructure::lineForm;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::uniqueParse by SysteMirageGrammarStructure::lineForm;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::validation by SysteMirageGrammarStructure::opBatch;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::actionableErrors by SysteMirageGrammarStructure::opBatch;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::typedOpBatches by SysteMirageGrammarStructure::opBatch;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::revisions by SysteMirageGrammarStructure::opBatch;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::revisions::rebaseConflicts by SysteMirageGrammarStructure::opBatch;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::stableIds by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::stableIds::idLifecycle by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::jsonEncoding by SysteMirageGrammarStructure::jsonEncoding;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::roundTrip by SysteMirageGrammarStructure::exchangeCodec;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::roundTrip::sysmlFirst by SysteMirageGrammarStructure::exchangeCodec;
-    satisfy SysteMirageGrammarRequirements::grammar::accuracy::roundTrip::scopedImportRetire by SysteMirageGrammarStructure::exchangeCodec;
-    satisfy SysteMirageGrammarRequirements::grammar::grammarStandards by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::grammarStandards::normativeAntlr by SysteMirageGrammarStructure::lineForm;
-    satisfy SysteMirageGrammarRequirements::grammar::grammarStandards::jsonSchema by SysteMirageGrammarStructure::jsonEncoding;
-    satisfy SysteMirageGrammarRequirements::grammar::grammarStandards::conformance by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::grammarStandards::versioning by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::sharedCore by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::sharedCore::coreGraph by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::sharedCore::coreEdgeKinds by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::sharedCore::quantities by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::sharedCore::crossDeskLinks by SysteMirageGrammarStructure::grammarSystem;
-    satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles by SysteMirageGrammarStructure::systemsProfile;
-    satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileOrder by SysteMirageGrammarStructure::circuitsProfile;
-    satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileExtension by SysteMirageGrammarStructure::systemsProfile;
-    satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles by SysteMirageGrammarStructure::circuitsProfile;
+    #derivation connection tokenEfficiencyDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency to SysteMirageGrammarRequirements::grammar;
+    #derivation connection nativeLineFormDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::nativeLineForm to SysteMirageGrammarRequirements::grammar::tokenEfficiency;
+    #derivation connection readTokenTargetDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::readTokenTarget to SysteMirageGrammarRequirements::grammar::tokenEfficiency;
+    #derivation connection writeTokenTargetDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::writeTokenTarget to SysteMirageGrammarRequirements::grammar::tokenEfficiency;
+    #derivation connection localEditsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::localEdits to SysteMirageGrammarRequirements::grammar::tokenEfficiency;
+    #derivation connection scopedReadsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::scopedReads to SysteMirageGrammarRequirements::grammar::tokenEfficiency;
+    #derivation connection accuracyDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy to SysteMirageGrammarRequirements::grammar;
+    #derivation connection easyToGenerateDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::easyToGenerate to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection uniqueParseDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::uniqueParse to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection validationDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::validation to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection actionableErrorsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::actionableErrors to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection typedOpBatchesDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::typedOpBatches to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection revisionsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::revisions to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection rebaseConflictsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::revisions::rebaseConflicts to SysteMirageGrammarRequirements::grammar::accuracy::revisions;
+    #derivation connection stableIdsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::stableIds to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection idLifecycleDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::stableIds::idLifecycle to SysteMirageGrammarRequirements::grammar::accuracy::stableIds;
+    #derivation connection jsonEncodingDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::jsonEncoding to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection roundTripDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::roundTrip to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection sysmlFirstDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::roundTrip::sysmlFirst to SysteMirageGrammarRequirements::grammar::accuracy::roundTrip;
+    #derivation connection scopedImportRetireDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::roundTrip::scopedImportRetire to SysteMirageGrammarRequirements::grammar::accuracy::roundTrip;
+    #derivation connection grammarStandardsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::grammarStandards to SysteMirageGrammarRequirements::grammar;
+    #derivation connection normativeAntlrDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::grammarStandards::normativeAntlr to SysteMirageGrammarRequirements::grammar::grammarStandards;
+    #derivation connection jsonSchemaDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::grammarStandards::jsonSchema to SysteMirageGrammarRequirements::grammar::grammarStandards;
+    #derivation connection conformanceDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::grammarStandards::conformance to SysteMirageGrammarRequirements::grammar::grammarStandards;
+    #derivation connection versioningDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::grammarStandards::versioning to SysteMirageGrammarRequirements::grammar::grammarStandards;
+    #derivation connection sharedCoreDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore to SysteMirageGrammarRequirements::grammar;
+    #derivation connection coreGraphDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::coreGraph to SysteMirageGrammarRequirements::grammar::sharedCore;
+    #derivation connection coreEdgeKindsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::coreEdgeKinds to SysteMirageGrammarRequirements::grammar::sharedCore;
+    #derivation connection quantitiesDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::quantities to SysteMirageGrammarRequirements::grammar::sharedCore;
+    #derivation connection crossDeskLinksDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::crossDeskLinks to SysteMirageGrammarRequirements::grammar::sharedCore;
+    #derivation connection deskProfilesDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles to SysteMirageGrammarRequirements::grammar::sharedCore;
+    #derivation connection profileOrderDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileOrder to SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles;
+    #derivation connection profileExtensionDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileExtension to SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles;
 }
