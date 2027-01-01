@@ -112,6 +112,11 @@ package SysteMirageGrammarStructure {
         satisfy SysteMirageGrammarRequirements::grammar::accuracy::easyToGenerate;
         satisfy SysteMirageGrammarRequirements::grammar::accuracy::uniqueParse;
         satisfy SysteMirageGrammarRequirements::grammar::grammarStandards::normativeAntlr;
+        satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing;
+        satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing::qualifiedNames;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::idsOnRequest;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::idFormAccepted;
+        satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing::edgeAddressing;
     }
     part jsonEncoding : JsonEncoding {
         satisfy SysteMirageGrammarRequirements::grammar::accuracy::jsonEncoding;
@@ -124,14 +129,18 @@ package SysteMirageGrammarStructure {
         satisfy SysteMirageGrammarRequirements::grammar::accuracy::typedOpBatches;
         satisfy SysteMirageGrammarRequirements::grammar::accuracy::revisions;
         satisfy SysteMirageGrammarRequirements::grammar::accuracy::revisions::rebaseConflicts;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::nameResolution;
+        satisfy SysteMirageGrammarRequirements::grammar::accuracy::nameResolution::nameRefusals;
     }
     part systemsProfile : SystemsProfile {
         satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles;
         satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileExtension;
+        satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing::profileNaming;
     }
     part circuitsProfile : CircuitsProfile {
         satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileOrder;
         satisfy SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles;
+        satisfy SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing::profileNaming;
     }
     part exchangeCodec : ExchangeCodec {
         satisfy SysteMirageGrammarRequirements::grammar::accuracy::roundTrip;
@@ -152,6 +161,7 @@ package SysteMirageGrammarStructure {
         satisfy SysteMirageGrammarRequirements::grammar::sharedCore::coreEdgeKinds;
         satisfy SysteMirageGrammarRequirements::grammar::sharedCore::quantities;
         satisfy SysteMirageGrammarRequirements::grammar::sharedCore::crossDeskLinks;
+        satisfy SysteMirageGrammarRequirements::grammar::sharedCore::crossDeskLinks::crossDeskNameResolution;
     }
 }
 
@@ -165,11 +175,11 @@ package SysteMirageGrammarRequirements {
             doc /* The grammar shall minimize the tokens an AI agent needs to read a model and to write a change. */
             requirement <'SG-R-4'> nativeLineForm {
                 attribute requirementId = "SG-R-4";
-                doc /* The grammar shall use the line form as its native syntax, with one element or one typed edge per line keyed by stable id. */
+                doc /* The grammar shall use the line form as its native syntax, with one element or one typed edge per line, addressed by name by default and by stable id on request. */
             }
             requirement <'SG-R-5'> readTokenTarget {
                 attribute requirementId = "SG-R-5";
-                doc /* The line form shall use no more than 134 tokens and at most half of the JSON encoding to read the shared design example, counted with o200k_base or cl100k_base. */
+                doc /* The line form shall use no more than 134 tokens and at most half of the JSON encoding to read the shared design example, counted with o200k_base or cl100k_base. This target applies to the default shortest-name output. */
             }
             requirement <'SG-R-6'> writeTokenTarget {
                 attribute requirementId = "SG-R-6";
@@ -177,12 +187,28 @@ package SysteMirageGrammarRequirements {
             }
             requirement <'SG-R-7'> localEdits {
                 attribute requirementId = "SG-R-7";
-                doc /* The grammar shall let an agent change one element or edge by its id without reading or re-emitting unrelated parts of the model. */
+                doc /* The grammar shall let an agent change one element or edge by its name or id without reading or re-emitting unrelated parts of the model. */
             }
             requirement <'SG-R-8'> scopedReads {
                 attribute requirementId = "SG-R-8";
                 doc /* The desk shall give an agent a compact read of a chosen scope and depth, with a paging cursor when the reply is capped. */
             }
+        requirement <'SG-R-34'> nameAddressing {
+            attribute requirementId = "SG-R-34";
+            doc /* The grammar shall let agents address every record of every desk by name by default, using the naming rules of that desk's profile. */
+        requirement <'SG-R-35'> qualifiedNames {
+            attribute requirementId = "SG-R-35";
+            doc /* The grammar shall accept a qualified name path and any suffix of it that is unique on the desk, and shall print the shortest unique path. */
+        }
+        requirement <'SG-R-36'> profileNaming {
+            attribute requirementId = "SG-R-36";
+            doc /* Each desk profile shall define its name paths, separators, uniqueness scope and fallback for records without a name or with colliding names: a generated slug, an ordinal among siblings, or the explicit id form. */
+        }
+        requirement <'SG-R-42'> edgeAddressing {
+            attribute requirementId = "SG-R-42";
+            doc /* The grammar shall address an edge by its own name when it has one, and otherwise by its kind and its two ends, adding the owner or an ordinal when several edges share them. */
+        }
+        }
         }
         requirement <'SG-R-2'> accuracy {
             attribute requirementId = "SG-R-2";
@@ -201,7 +227,7 @@ package SysteMirageGrammarRequirements {
             }
             requirement <'SG-R-12'> actionableErrors {
                 attribute requirementId = "SG-R-12";
-                doc /* The desk shall answer every refused text or batch with the line, the id and the rule broken, and say what to change. */
+                doc /* The desk shall answer every refused text or batch with the line, the name or id addressed and the rule broken, and say what to change. */
             }
             requirement <'SG-R-13'> typedOpBatches {
                 attribute requirementId = "SG-R-13";
@@ -239,6 +265,22 @@ package SysteMirageGrammarRequirements {
                     doc /* An import shall retire records absent from the incoming text only within a named scope declared complete, and list every retirement in its preview. */
                 }
             }
+        requirement <'SG-R-37'> nameResolution {
+            attribute requirementId = "SG-R-37";
+            doc /* The desk shall resolve each name to the stable id of the record it names at the batch's base revision, and at the revision read for a read. */
+        requirement <'SG-R-38'> nameRefusals {
+            attribute requirementId = "SG-R-38";
+            doc /* The desk shall refuse an ambiguous name with its candidate paths, refuse a name that is not found, and when a name no longer matches because of a rename after the base revision, reply with the current name. */
+        }
+        }
+        requirement <'SG-R-39'> idsOnRequest {
+            attribute requirementId = "SG-R-39";
+            doc /* The desk shall omit stable ids from default output and include them only when the reader asks for ids. */
+        }
+        requirement <'SG-R-40'> idFormAccepted {
+            attribute requirementId = "SG-R-40";
+            doc /* The grammar shall accept an explicit stable-id form wherever a name is accepted, for tools. */
+        }
         }
         requirement <'SG-R-3'> grammarStandards {
             attribute requirementId = "SG-R-3";
@@ -277,7 +319,11 @@ package SysteMirageGrammarRequirements {
             }
             requirement <'SG-R-30'> crossDeskLinks {
                 attribute requirementId = "SG-R-30";
-                doc /* The grammar shall address cross-desk links by stable desk identifier and stable element id, storing each link only on the desk where it was created. */
+                doc /* The grammar shall let agents write cross-desk links by stable desk identifier and far element name, resolve the name to the far stable id, store the link by that id only on the desk where it was created. */
+            requirement <'SG-R-41'> crossDeskNameResolution {
+                attribute requirementId = "SG-R-41";
+                doc /* The desk shall resolve a cross-desk reference written with a far name to the far stable id, and keep the stored link unchanged when the far record is renamed. */
+            }
             }
             requirement <'SG-R-31'> deskProfiles {
                 attribute requirementId = "SG-R-31";
@@ -333,4 +379,13 @@ package SysteMirageGrammarTraces {
     #derivation connection deskProfilesDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles to SysteMirageGrammarRequirements::grammar::sharedCore;
     #derivation connection profileOrderDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileOrder to SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles;
     #derivation connection profileExtensionDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles::profileExtension to SysteMirageGrammarRequirements::grammar::sharedCore::deskProfiles;
+    #derivation connection nameAddressingDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing to SysteMirageGrammarRequirements::grammar::tokenEfficiency;
+    #derivation connection qualifiedNamesDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing::qualifiedNames to SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing;
+    #derivation connection profileNamingDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing::profileNaming to SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing;
+    #derivation connection nameResolutionDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::nameResolution to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection nameRefusalsDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::nameResolution::nameRefusals to SysteMirageGrammarRequirements::grammar::accuracy::nameResolution;
+    #derivation connection idsOnRequestDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::idsOnRequest to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection idFormAcceptedDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::accuracy::idFormAccepted to SysteMirageGrammarRequirements::grammar::accuracy;
+    #derivation connection crossDeskNameResolutionDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::sharedCore::crossDeskLinks::crossDeskNameResolution to SysteMirageGrammarRequirements::grammar::sharedCore::crossDeskLinks;
+    #derivation connection edgeAddressingDerivation : SysteMirageGrammarTraces::RequirementDerivation connect SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing::edgeAddressing to SysteMirageGrammarRequirements::grammar::tokenEfficiency::nameAddressing;
 }
