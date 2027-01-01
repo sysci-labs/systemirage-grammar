@@ -2,13 +2,13 @@
 
 ## 1. Status and scope
 
-**Draft design note for issue #1. Nothing here is decided until it has been reviewed.**
+**Draft design note for issue #1. The choices recorded in section 14 are settled; the rest of the note remains a design description.**
 
 A SysteMirage desk holds its model as a graph. This note proposes the desk's native way to read and write that graph, for people and for AI agents. Text in an outside standard (SysML v2 for system models) is produced when the model leaves the desk.
 
 The note covers the abstract syntax, candidate concrete syntaxes, operation batches, reads, cross-desk links, the formal grammar, versioning and round trips. It is design only: there is no parser, validator or conformance suite yet, and none of the examples has been run through a parser. The SysML v2 snippets are illustrative and still need checking with a conforming parser.
 
-Words used here: **must** marks a rule the proposal depends on; **proposed** marks a choice that section 14 asks reviewers to confirm.
+Words used here: **must** marks a rule the design depends on; **proposed** marks a detail that is not yet settled.
 
 ## 2. Goals and non-goals
 
@@ -61,7 +61,7 @@ The core is what an agent must know to read and edit any desk.
 | Revision | A per-desk sequence number produced by a save. |
 | Cross-desk link | An edge with one end on another desk, addressed by stable id. |
 
-The core also defines a few kinds that any desk may use, so that generic tools have common ground: element kinds `group` and `note`; edge kinds `relates`, `depends`, `satisfy`, `allocate` and `derive`.
+The core also defines a few kinds that any desk may use, so that generic tools have common ground: element kinds `group` and `note`; edge kinds `relates`, `depends`, `satisfy`, `allocate` and `derive`. Profiles add domain-specific edge kinds.
 
 ### A profile
 
@@ -72,13 +72,16 @@ A profile adds vocabulary for a domain. It does not add line shapes, op verbs or
 - property names, value types and defaults;
 - validation rules, each with a refusal message that says what to change;
 - the mapping to and from the desk's exchange format;
-- its own version.
+- its own version;
+- the other named profile it extends, if any.
+
+The systems profile `sys` comes first and the circuits profile `ckt` second, as the test that the core is really shared.
 
 A profile is itself readable as a short manifest, so an agent that knows only the core can ask for the profile and then edit the desk.
 
 ### Desks and profiles
 
-The desk projects today mostly hold models of the products themselves rather than a stored domain graph of user content, so the profiles below are proposals inferred from those product models.
+The desk projects today mostly hold models of the products themselves rather than a stored domain graph of user content, so the vocabularies below are proposals inferred from those product models.
 
 | Desk | Profile | Main element and edge vocabulary | Likely exchange format |
 |---|---|---|---|
@@ -88,7 +91,7 @@ The desk projects today mostly hold models of the products themselves rather tha
 | Cited element data (Datumleaf) | `data` | category term, citation with locator into a source | JSON or CSV records |
 | Documents (Endleaf) | `doc` | document, section, bibliography item, citing and referring flows | Markdown or LaTeX |
 | Shared agent working memory (Atelier) | `mem` | personal and shared memory, topic, access list | not evident |
-| Platform model | `plat` (or `sys` plus a small extension) | platform context, people, agents, products, graph engine, deployment hosts, connections, requirements | SysML v2 text is plausible |
+| Platform model | `plat`, a small extension of `sys` | platform context, people, agents, products, graph engine, deployment hosts, connections, requirements | SysML v2 textual notation, same mapping as `sys` |
 
 ## 4. Prior art
 
@@ -205,7 +208,7 @@ What the numbers do and do not show:
 - B is about twice the size of A to read (284 against 134 tokens).
 - Writing the whole block again would cost about as much as reading it, far more than either small write.
 - The small write comes from addressing a record by id, not from shorter lines: a text replacement costs the same in A and C.
-- One small example is not a benchmark. Counts on realistic desk reads and writes are still needed (open decision 12).
+- One small example is not a benchmark. Counts on realistic desk reads and writes are still needed before the first release (section 14, item 12).
 
 ## 6. Recommendation
 
@@ -219,7 +222,9 @@ The candidates are scored against the three primary requirements: 3 is best, 1 i
 
 Form A wins on token efficiency, shares first place on accuracy and is last on grammar standards. The requirements are in priority order, so A is the native form, and its weak score is work to do: a published grammar and a conformance suite (section 12). B keeps the standards strength as an exact encoding of A. B writes the change in fewer tokens than C (18 against 34) but ranks below it on token efficiency, because it takes about twice as many to read. A reads only a little smaller than C, so the choice between those two rests mainly on writes and accuracy.
 
-**Proposed: form A, one element or one typed edge per line, keyed by stable id, as the native form for reads and writes. Form B is an exact, mechanical JSON encoding of the same records and ops, for tool interfaces. Op batches are typed op lines (or the same ops in JSON) against a base revision. SysML v2 stays the exchange form and is not used as the edit form.**
+**Decided: form A, one element or one typed edge per line, keyed by stable id, is the native form for reads and writes. Form B is its exact, mechanical JSON encoding of the same records and ops, for tool interfaces. Op batches are typed op lines (or the same ops in JSON) against a base revision. SysML v2 stays the exchange form and is not used as the edit form.**
+
+Form A is adopted now. Before the first release, token counts on realistic reads and writes, edit success rate and refusal recovery are also measured on the systems and circuits profiles, comparing A with forms B and C. No numeric thresholds are set.
 
 JSON is justified only as an encoding: agent tool calls and service APIs already carry JSON and can validate it against a schema. It adds no meaning of its own, and a conformance test must show that A to B to A is identical. An op in JSON is an object with `op` and the same field names as a record, as in the example in section 5 (draft).
 
@@ -228,8 +233,8 @@ How the recommendation meets each issue requirement:
 | Requirement | How the recommendation meets it |
 |---|---|
 | R1 graph-native | A line is a record. Ownership and typing are fields; every other relationship is an edge line with its own id. |
-| R2 agent-friendly | Two record shapes and six op verbs, no nesting or indentation, references by id. A wrong line can be named and replaced alone. |
-| R3 op-based writes | An op is a verb followed by a record or by an id and assignments, so writing reuses the reading syntax. |
+| R2 agent-friendly | Two record shapes and seven op verbs, no nesting or indentation, references by id. A wrong line can be named and replaced alone. |
+| R3 op-based writes | An op is a verb followed by a record, or by an id with any assignments or new owner it needs, so writing reuses the reading syntax. |
 | R4 lossless round trip | Records hold what SysML v2 needs to print; ids go out as short names. Section 13 lists what is not yet lossless. |
 | R5 token-efficient reads | Replies are slim lines; depth, scope and profile filters bound them. |
 | R6 versioned | Each document, reply and batch declares core and profile versions in its header line. |
@@ -254,7 +259,7 @@ The main cost of A is that it is new: people and models know SysML v2 and JSON, 
 | `mult` | no | Multiplicity, such as `"4"` or `"0..*"`, where a profile allows it. |
 | `props` | no | Map of name to typed value. Documentation is the property `doc`. |
 | `ord` | no | Order among siblings, only where a profile says order has meaning. |
-| `retired` | engine | Set by `retire`. |
+| `retired` | engine | Set by `retire` and `unlink`, cleared by `revive`. |
 | `changedRev` | engine | Last revision that changed this record. |
 
 ### Edge record
@@ -276,7 +281,7 @@ A relationship that joins more than two ends (a circuit net, an n-ary connection
 ### Values and text form
 
 - Values are JSON literals: strings in double quotes, numbers, `true`, `false`, `null`, arrays. Line breaks inside a string are escaped, so a record is always one line.
-- Quantities carry a unit as a second property, for example `value=4.2 unit="kg"` (proposed; open decision 7).
+- A quantity is written as a value plus a separate `unit` property, for example `value=4.2 unit="kg"`.
 - An expression is a string in which model references are written as ids in braces, for example `expr="{u1.a1} >= 10"`. Names are substituted at export, so a rename does not break the expression.
 - A line starting with `#` is a header or comment line. Model comments are `note` elements, not `#` lines.
 
@@ -299,7 +304,7 @@ Paths are needed because two usages of one definition share the definition's por
 - Otherwise the desk generates one at save, unique on the desk. Generated ids are short and carry no meaning; do not parse them.
 - Uniqueness is per desk. Across desks an element is identified by desk plus id.
 - An id survives rename, move and retype.
-- **Proposed:** an id is never reused after its record is retired (open decision 2).
+- An id stays reserved for ever after its record is retired. It is never given to a different record; `revive` (section 9) brings the same record back.
 - Tools accept the id or a qualified name as input; stored references and output always use the id.
 
 ## 8. Core and profiles: worked example
@@ -389,7 +394,7 @@ A batch is a header line and 1 to 100 op lines.
 | `base` | yes | Revision the writer read. |
 | `key` | no | Idempotency key. |
 | `caller`, `via`, `intent` | `caller` and `via` yes | Who proposed it, how it was made, and why. Recorded with the proposal. |
-| `onStale` | no | `rebase` (default) or `refuse`. |
+| `onStale` | no | `refuse` (default) or `rebase`. |
 
 ### Ops
 
@@ -401,18 +406,40 @@ A batch is a header line and 1 to 100 op lines.
 | `unlink` | `unlink <edge id>` | Retire an edge. |
 | `move` | `move <id> in <owner>` | Change owner; the id is unchanged. |
 | `retire` | `retire <element id>` | Retire an element and everything it owns. |
+| `revive` | `revive <id>` | Restore a retired element or edge. |
 
 Rename is `set <id> name=...`. Retype is `set <id> type=...`. There is no separate delete: a retired record leaves default reads and exports, and its history stays in the op log.
 
 A new record may use an id the writer chooses (never used before on the desk) or a batch-local alias `$x`. The reply maps each alias to its assigned id. A name that is a reserved word in an exchange format is quoted automatically on output; the writer does not need to know.
 
+### Revive
+
+Any writer, including a client, may revive a retired element or edge. `revive <id>` restores it under the same id with the content it had when it was retired.
+
+- Reviving an element also restores the descendants and owned edges that were retired with it by the same `retire` op. Descendants retired earlier by a separate op stay retired.
+- Edges that referred to it and were unlinked before it was retired are not restored; revive them separately if needed.
+- The id must exist (`unknown-id`) and the record must be retired (`not-retired`).
+- The end-of-batch checks apply, including dangling references and name clashes. An element whose owner is retired is refused unless the same batch also revives the owner, or moves the revived element to a live owner.
+- `add` or `link` with a retired id is refused; use `revive` or choose another id.
+- Incoming cross-desk links stop showing `retired` once their target is revived; they may then show as `suspect`.
+
+For example, after a save that retired `u1` and unlinked `s1`, this batch brings both back:
+
+```text
+#batch g=0.1 profiles=sys/0.1 desk=systems base=44 caller="design-agent" via="chat" intent="restore the pump usage"
+revive u1
+revive s1
+```
+
 ### Application
 
 - A batch is atomic: all ops apply or none.
 - Ops apply in order, but references and profile rules are checked once, at the end of the batch. An op may refer to a record added later in the same batch.
+- A batch may refer only to saved records or to records it creates itself, never to records staged in another unsaved batch.
 - After the end-of-batch check no live record on the desk may refer to a retired or missing local record. To retire an element, the batch must also unlink or repoint what refers to it. Incoming links from other desks do not block it (section 11).
-- Retrying an identical batch does not stage it twice; the first reply is returned. The same `key` with different content is refused.
+- Retrying an identical batch does not stage it twice; the first reply is returned, even if the desk has moved on, because this is answered before the stale check. The same `key` with different content is refused.
 - A successful batch is **staged**, not saved. A person saves; the save commits the staged ops as one transaction and produces the next desk revision. A content hash of the graph is stored beside the revision for checks; it is not the revision id.
+- The stale-base rule is applied again at save. If the desk revision changed since staging, the save refuses the batch as `stale-base`, or rebases it if it has `onStale=rebase`.
 - A dry run checks the batch and returns the same reply without staging. The reply lists elements and relationships added, changed and removed, references updated and affected links, stays under 8 KB, and never contains whole files.
 
 ### Success
@@ -446,12 +473,24 @@ set d1 name="Circulator"
 op=1 id=u1 feature=retired code=dangling-ref fix="s1.from and k1.expr still refer to u1: unlink s1 and retire or rewrite k1 in this batch"
 ```
 
-### Conflict
+### Stale base and conflict
 
-The writer read revision 42. Another save then changed the same value, so the desk is at 43.
+The writer read revision 42. Another save then changed the same value, so the desk is at 43. By default the batch is refused because its base is stale:
 
 ```text
 #batch g=0.1 profiles=sys/0.1 desk=systems base=42 caller="design-agent" via="chat"
+set a1 value=14.0
+```
+
+```text
+!refused desk=systems base=42 head=43 staged=nothing
+code=stale-base fix="the desk is at rev 43: read again and resend with base=43, or set onStale=rebase"
+```
+
+A writer that asks for a rebase gets a conflict, because both changed the same feature:
+
+```text
+#batch g=0.1 profiles=sys/0.1 desk=systems base=42 onStale=rebase caller="design-agent" via="chat"
 set a1 value=14.0
 ```
 
@@ -462,21 +501,22 @@ op=1 id=a1 feature=value code=conflict fix="a1.value is now 13.0 (rev 43): read 
 
 ### Rebase
 
-When `base` is behind, the batch is replayed on the current revision. Conflicts are judged per record id and feature (`name`, `owner`, `type`, each property, retirement). Edits to different features of one element rebase cleanly. The end-of-batch checks run again, so a clean rebase can still be refused, for example for a name clash or a reference to something retired since. Nothing is merged silently.
+When `base` is behind, the batch is refused with `stale-base` unless the writer set `onStale=rebase`. A rebase replays the batch on the current revision. Conflicts are judged per record id and feature (`name`, `owner`, `type`, each property, retirement). Edits to different features of one element rebase cleanly. The end-of-batch checks run again, so a clean rebase can still be refused, for example for a name clash or a reference to something retired since. Nothing is merged silently.
 
 ### Refusals
 
-Every refusal names the op index, the record id, the feature and what to change. A batch reports all the refusals the desk can find, not only the first.
+Every refusal names what to change, and the op index, record id and feature where it concerns one op. A batch reports all the refusals the desk can find, not only the first.
 
 | Code | When | The fix tells the writer to |
 |---|---|---|
 | `syntax` | A line does not parse. | correct that line (column given). |
 | `version` | Unsupported core or profile version. | use a listed version or migrate. |
 | `batch-size` | No ops, or more than 100. | split the batch. |
-| `stale-base` | `base` is behind and `onStale=refuse`. | read again and resend. |
+| `stale-base` | `base` is behind and `onStale` is not `rebase`. | read again and resend, or set `onStale=rebase`. |
 | `conflict` | Rebase found the same id and feature changed. | read the named record and resend. |
-| `unknown-id` | An id or alias does not exist. | use an existing id, or add it in this batch. |
-| `duplicate-id` | An added id is in use or was retired. | pick another id or use an alias. |
+| `unknown-id` | An id or alias does not exist among saved records and this batch's own. | use an existing id, or add it in this batch. |
+| `duplicate-id` | An added id is in use or was retired. | pick another id or use an alias; for a retired record, use `revive`. |
+| `not-retired` | `revive` names a live record. | drop the op. |
 | `dangling-ref` | A live record would refer to a retired or missing one. | unlink or repoint the named records. |
 | `name-clash` | Two siblings would share a name or short name. | choose another name. |
 | `profile` | A profile rule is broken. | follow the rule named in the message. |
@@ -487,7 +527,7 @@ Every refusal names the op index, the record id, the feature and what to change.
 
 ### History and undo
 
-History is the op log. Undo commits the inverse batch of the latest save as a new revision; it does not erase anything. Inverting `retire` or `unlink` revives the same id, which the engine may do and a client `add` may not (open decision 3).
+History is the op log. Undo commits the inverse batch of the latest save as a new revision; it does not erase anything. The inverse of `retire` or `unlink` is `revive`; the inverse of `revive` is `retire`, or `unlink` for an edge.
 
 ## 10. Reads
 
@@ -553,7 +593,7 @@ x3 satisfy @mechanisms/m3 -> r3 in p1 pin=9
 
 ### Formal specification
 
-**Proposed:** the normative grammar of form A and its op lines is written in ABNF (RFC 5234, with the case-sensitive strings of RFC 7405). ABNF is a published standard suited to line-based text, and it states spaces and line ends exactly. Form B and the JSON ops are specified by JSON Schema. Both files are published with the grammar, in this repository, under the same version number. Where this note and those files differ, the files win.
+The normative grammar of form A and its op lines is written in ABNF (RFC 5234, with the case-sensitive strings of RFC 7405). ABNF is a published standard suited to line-based text, and it states spaces and line ends exactly. Form B and the JSON ops are specified by JSON Schema. Both files are published with the grammar, in this repository, under the same version number. Where this note and those files differ, the files win.
 
 ### Draft ABNF sketch
 
@@ -576,6 +616,7 @@ op         = %s"add" SP element
            / %s"unlink" SP local
            / %s"move" SP local SP %s"in" SP owner
            / %s"retire" SP local
+           / %s"revive" SP id
 
 stub       = %s"stub" SP id SP kind SP name
 comment    = "#" *%x20-10FFFF
@@ -640,7 +681,7 @@ The grammar version is the core version plus the version of each profile in use,
 | Wording and examples | patch |
 
 - Every document, read reply and batch declares `g=` and `profiles=`.
-- A desk accepts batches for its current major version, and for the previous one during a deprecation window (length: open decision 9). A deprecated construct is reported in the reply together with its replacement.
+- A desk accepts batches for its current major version, and for the previous major version for 6 months after the next one is released. A deprecated construct is reported in the reply together with its replacement. Older stored graphs and history remain readable through migration.
 - A writer may use any minor version the desk supports. A reader must keep properties it does not know and must not drop them on write-back.
 - A major change ships with migration ops: ordinary batches that convert the graph, previewed, staged and saved by a person like any other change.
 - The op log records the versions of each batch, so history stays readable.
@@ -670,13 +711,21 @@ The grammar version is the core version plus the version of each profile in use,
 | `derive` edge | a connection with derivation metadata |
 | `depends` edge | `dependency <id> from a to b;` |
 | `note`, `doc` | `comment`, `doc` |
-| cross-desk reference | a qualified reference (see gaps) |
+| cross-desk reference | a qualified reference into a generated external package (below) |
 
 **Export** prints the graph at a stated revision, carries that revision, and writes ids as short names. Each save records the revision and the generated text together.
 
-**Import** parses text into an op batch against a named base; it never overwrites the graph directly. Records are matched by short name. A dropped or duplicated short name is reported and, where possible, matched by qualified name and kind. Text without a short name gets a generated id at save. A record missing from the text becomes a `retire` only if the import was declared complete for that scope (open decision 10).
+**Import** parses text into an op batch against a named base; it never overwrites the graph directly. Records are matched by short name. A dropped or duplicated short name is reported and, where possible, matched by qualified name and kind. Text without a short name gets a generated id at save. An import retires absent records only when the writer declares it complete for a named scope, and only within that scope; the preview lists every retirement. A partial import never retires. If the text contains the id of a retired record, the import proposes an explicit `revive` op and shows it in the preview; it never assigns the old id to a different record.
 
 **Check:** the printed text must reparse to the same live graph: same ids, kinds, names, owners, types, properties and edges. Formatting is ignored.
+
+### Cross-desk links in exchange text
+
+- SysML v2 export prints a cross-desk link as a qualified reference into a generated external package, one package per far desk, with one stub declaration for each referenced far record. The stub carries the far id as its short name. Metadata on the package marks it as external and names the far desk.
+- Import maps references to those stubs back to `@desk/id` and does not store the stubs.
+- Other exchange formats carry `@desk/id` in their own extension field where one exists; otherwise the export reports the links as not carried.
+
+The SysML v2 form of the package, stubs and metadata still needs a parser check.
 
 ### Known gaps (SysML v2)
 
@@ -690,7 +739,7 @@ The grammar version is the core version plus the version of each profile in use,
 8. **Metadata.** User-defined keywords and metadata annotations need a general element mapping that is not yet defined.
 9. **Textual variants.** Several spellings mean the same model; export chooses one.
 10. **Coverage.** The `sys` profile above is a small part of SysML v2 (no actions, states, views, variations and more). Import must refuse or report what it cannot hold, never drop it.
-11. **Cross-desk links.** A qualified reference to another desk does not resolve in a stand-alone file. Export needs stub declarations or an agreed external package, and import needs a rule to turn them back into `@desk/id` (open decision 8).
+11. **Cross-desk links.** The external package and stubs described above are not yet verified: a parser check must confirm that the references resolve for each edge kind and that the round trip restores `@desk/id`.
 
 ### Exchange formats per desk
 
@@ -702,23 +751,25 @@ The grammar version is the core version plus the version of each profile in use,
 | Cited element data | `data` | JSON or CSV records | proposed: `termId` is the stable id; ids as a column or field | citation locators and tree paths need a record schema |
 | Documents | `doc` | Markdown or LaTeX | heading anchors or `\label`; hidden comments elsewhere | free prose is a property, not graph structure; not every item has an anchor |
 | Shared working memory | `mem` | not evident | not decided | profile and format both open |
-| Platform model | `plat` | SysML v2 text (plausible) | short names | same gaps as systems |
+| Platform model | `plat` | SysML v2 textual notation | short names | same mapping and gaps as systems |
 
 "Lossless" (R4) can only be claimed per desk once its mapping passes the round-trip check. None does yet.
 
-## 14. Open decisions for review
+## 14. Decisions
 
-1. Accept form A as the native syntax, with JSON as a pure encoding of it?
-2. Is an id reserved for ever after retire?
-3. May clients revive a retired record, or only undo?
-4. Should a stale `base` rebase by default, or be refused unless the writer asks for rebase?
-5. May a batch refer to records that are staged by another batch but not yet saved?
-6. Are the core edge kinds (`relates`, `depends`, `satisfy`, `allocate`, `derive`) the right set?
-7. How are units and quantities written: a second property, or a literal with a unit?
-8. How are cross-desk links printed in exchange text so that it parses and imports back?
-9. How long is the deprecation window for a previous major version?
-10. When may an import retire records that are absent from the incoming text?
-11. Is the platform model its own profile or an extension of `sys`?
-12. Section 5 counts real tokenizer tokens, but on one small example. What further measures must form A pass against B and C before it is adopted: token counts on realistic desk reads and writes, edit success rate, refusal recovery?
-13. Which profile comes second after `sys`, as the test that the core is really shared?
-14. Is ABNF the normative notation for form A, with JSON Schema for the JSON encoding?
+**Decided** marks a choice that was made explicitly; **adopted default** marks a default taken so that work can proceed.
+
+1. **Decided.** Form A, the line form, is native; form B (JSON) is its exact encoding.
+2. **Decided.** An id stays reserved for ever after retire.
+3. **Decided.** A retired element or edge can be revived under the same id, including by a client.
+4. **Decided.** A stale base revision is refused by default; a rebase happens only when the writer asks.
+5. **Adopted default.** A batch may refer only to saved records or to records created in the same batch, never to records staged in another unsaved batch.
+6. **Adopted default.** The core edge kinds are `relates`, `depends`, `satisfy`, `allocate` and `derive`; profiles add domain-specific edge kinds.
+7. **Adopted default.** A quantity is a value plus a separate `unit` property.
+8. **Adopted default.** Cross-desk links print as qualified references into generated external packages with stub declarations (section 13); the SysML v2 details still need a parser check.
+9. **Adopted default.** The previous major version is accepted for 6 months after the next major version is released; older stored graphs and history remain readable through migration.
+10. **Adopted default.** An import retires absent records only within a named scope that the writer declares complete, and the preview lists every retirement.
+11. **Adopted default.** The platform model uses profile `plat`, a small extension of `sys`, with the same SysML v2 mapping.
+12. **Adopted default.** Form A is adopted now; realistic token counts, edit success rate and refusal recovery are measured against B and C before the first release, with no numeric thresholds (section 6).
+13. **Decided.** Circuits (`ckt`) is the second profile, after systems (`sys`).
+14. **Adopted default.** ABNF is the normative notation for form A and its ops; JSON Schema is the normative notation for the JSON encoding.
