@@ -20,7 +20,7 @@ Three primary requirements come first, in priority order.
 |---|---|---|
 | 1 | Token efficiency | The fewest tokens to read, and to write, a change. |
 | 2 | Accuracy | Every text has one unambiguous parse; round trips are lossless; an edit cannot silently corrupt the graph (validation, stable ids, base revision). |
-| 3 | Grammar standards | A formal, published specification (EBNF, ABNF or similar), versioning, conformance tests, and alignment with existing standards (SysML v2/KerML, GQL, JSON Schema) where they fit. |
+| 3 | Grammar standards | A formal, published specification (an ANTLR 4 grammar and JSON Schema), versioning, conformance tests, and alignment with existing standards (SysML v2/KerML, GQL, JSON Schema) where they fit. |
 
 The eight requirements of issue #1 sit under them:
 
@@ -593,66 +593,118 @@ x3 satisfy @mechanisms/m3 -> r3 in p1 pin=9
 
 ### Formal specification
 
-The normative grammar of form A and its op lines is written in ABNF (RFC 5234, with the case-sensitive strings of RFC 7405). ABNF is a published standard suited to line-based text, and it states spaces and line ends exactly. Form B and the JSON ops are specified by JSON Schema. Both files are published with the grammar, in this repository, under the same version number. Where this note and those files differ, the files win.
+The normative specification of form A and its op lines is an ANTLR 4 grammar file, `grammar/SysteMirageLine.g4`. The reference parser is generated from that file. ANTLR 4 is a published grammar notation and parser generator, not a standards-body specification. Form B and the JSON ops are specified normatively by JSON Schema. Both files are to be published in this repository under the same version number; neither exists yet. Where this note and those files differ, the files win.
 
-### Draft ABNF sketch
+### Draft ANTLR 4 sketch
 
-This is a **draft** of the core line and op forms only. It has not been run through an ABNF tool. Read requests and replies to batches are not covered.
+This is a **draft** of the core line and op forms only. It has not been checked with the ANTLR tool: no parser has been generated from it and no example has been parsed with it. Read requests and replies to batches are not covered.
 
-```abnf
-document   = %s"#doc" *(SP field) LF *((record / stub / comment) LF)
-batch      = %s"#batch" *(SP field) LF *(comment LF)
-             1*100(op LF *(comment LF))
+```antlr
+grammar SysteMirageLine;
 
-record     = element / edge
-element    = local SP kind SP name [SP ":" SP ref] SP %s"in" SP owner
-             *(SP assign)
-edge       = local SP kind SP ref SP "->" SP ref SP %s"in" SP owner
-             *(SP assign)
+// Entry rules: document, batch, and records (record lines with no header).
+document : '#doc' (SP field)* NL (line NL)* EOF ;
+batch    : '#batch' (SP field)* NL (comment NL)* (op NL (comment NL)*)* EOF ;
+records  : (line NL)* EOF ;
 
-op         = %s"add" SP element
-           / %s"set" SP local 1*(SP assign)
-           / %s"link" SP edge
-           / %s"unlink" SP local
-           / %s"move" SP local SP %s"in" SP owner
-           / %s"retire" SP local
-           / %s"revive" SP id
+line     : record | stub | comment ;
+record   : element | edge ;
+element  : local SP kind SP ident (SP ':' SP ref)? SP 'in' SP owner (SP assign)* ;
+edge     : local SP kind SP ref SP '->' SP ref SP 'in' SP owner (SP assign)* ;
 
-stub       = %s"stub" SP id SP kind SP name
-comment    = "#" *%x20-10FFFF
-field      = key "=" (string / 1*(ALPHA / DIGIT / "." / "/" / "," / "-" / "_"))
-assign     = key "=" value
-value      = json-value / ref
+op       : 'add' SP element
+         | 'set' SP local (SP assign)+
+         | 'link' SP edge
+         | 'unlink' SP local
+         | 'move' SP local SP 'in' SP owner
+         | 'retire' SP local
+         | 'revive' SP ident
+         ;
 
-local      = id / alias               ; a record on this desk
-owner      = "/" / local
-ref        = ["@" desk "/"] id *("." id) / alias / library
-library    = plain-id 1*("::" plain-id)
-alias      = "$" plain-id
-id         = plain-id / quoted
-name       = plain-id / quoted        ; "_" means unnamed
-plain-id   = (ALPHA / "_") *(ALPHA / DIGIT / "_")
-quoted     = "'" 1*qchar "'"
-qchar      = %x20-26 / %x28-5B / %x5D-10FFFF / "\" ("'" / "\")
-kind       = word ["." word]          ; profile.kind
-word       = ALPHA *(ALPHA / DIGIT / "-")
-desk       = 1*(ALPHA / DIGIT / "-" / "_")
-key        = ALPHA *(ALPHA / DIGIT / "_")
+stub     : 'stub' SP ident SP kind SP ident ;
+comment  : COMMENT ;
+field    : key '=' (STRING | bare+) ;
+assign   : key '=' value ;
+value    : scalar | array | ref ;
 
-string     = <JSON string, RFC 8259>
-json-value = <JSON string, number, true, false, null or array, one line>
+local    : ident | alias ;                 // a record on this desk
+owner    : '/' | local ;
+ref      : ('@' desk '/')? ident ('.' ident)*
+         | alias
+         | library
+         ;
+library  : plainId ('::' plainId)+ ;
+alias    : '$' plainId ;
+ident    : plainId | QUOTED ;              // an id or a name; _ means unnamed
+kind     : kindPart ('.' kindPart)? ;      // profile.kind
+
+// true, false, null and stub are left out of plainId, so they are reserved.
+plainId  : WORD | SNAKE | LOW | keyword ;
+kindPart : WORD | HYPHENATED | keyword | reserved ;
+key      : WORD | SNAKE | keyword | reserved ;
+keyword  : 'in' | 'add' | 'set' | 'link' | 'unlink' | 'move' | 'retire' | 'revive' ;
+reserved : 'true' | 'false' | 'null' | 'stub' ;
+
+// Desk names and unquoted header values span several tokens.
+desk     : namePart+ ;
+bare     : namePart | '.' | '/' | ',' ;
+namePart : WORD | SNAKE | LOW | HYPHENATED | NUMBER | '-' | keyword | reserved ;
+
+scalar   : STRING | NUMBER | 'true' | 'false' | 'null' ;
+json     : scalar | array | object ;                   // an item inside an array
+array    : '[' ws (json ws (',' ws json ws)*)? ']' ;
+object   : '{' ws (pair ws (',' ws pair ws)*)? '}' ;   // only inside an array
+pair     : STRING ws ':' ws json ;
+ws       : (SP | TAB)* ;
+
+// Lexer. The longest match wins; on a tie, a quoted literal above wins.
+WORD       : ALPHA ALNUM* ;
+SNAKE      : ALPHA ALNUM* '_' (ALNUM | '_')* ;
+LOW        : '_' (ALNUM | '_')* ;
+HYPHENATED : ALPHA ALNUM* ('-' ALNUM*)+ ;
+NUMBER     : '-'? ('0' | [1-9] [0-9]*) ('.' [0-9]+)? ([eE] [+\-]? [0-9]+)? ;
+STRING     : '"' (ESCAPE | ~["\\\u0000-\u001F])* '"' ;
+QUOTED     : '\'' ('\\' ['\\] | ~['\\\u0000-\u001F])+ '\'' ;
+
+// A '#' line, except one that starts with the word #doc or #batch.
+COMMENT
+  : '#'
+    ( ~[bd\u0000-\u001F] REST
+    | 'd' ( ~[o\u0000-\u001F] REST
+          | 'o' ( ~[c\u0000-\u001F] REST | 'c' ~[ \u0000-\u001F] REST )? )?
+    | 'b' ( ~[a\u0000-\u001F] REST
+          | 'a' ( ~[t\u0000-\u001F] REST
+                | 't' ( ~[c\u0000-\u001F] REST
+                      | 'c' ( ~[h\u0000-\u001F] REST
+                            | 'h' ~[ \u0000-\u001F] REST )? )? )? )?
+    )?
+  ;
+
+SP  : ' ' ;
+TAB : '\t' ;
+NL  : '\n' ;
+
+fragment ALPHA  : [A-Za-z] ;
+fragment ALNUM  : [A-Za-z0-9] ;
+fragment HEX    : [0-9A-Fa-f] ;
+fragment ESCAPE : '\\' (["\\/bfnrt] | 'u' HEX HEX HEX HEX) ;
+fragment REST   : ~[\u0000-\u001F]* ;
 ```
 
-Rules the ABNF does not state by itself:
+Spaces and line ends are tokens, so the grammar itself requires exactly one space between the parts of a line (JSON arrays may hold more) and a line feed after every line. A line is read as an edge when `->` follows its first reference, and otherwise as an element. A line that starts with the word `#doc` or `#batch` is a header, never a comment, so it is refused anywhere but first.
 
-- `true`, `false`, `null` and `stub` are reserved: they are never plain ids. In a value, the three literals are always literals.
-- A line is an edge when its fourth token is `->`, and otherwise an element.
-- Exactly one space separates tokens. A record can still vary in property order, optional quoting and JSON value spelling, so a canonical form for these is still to be written.
+Rules the grammar does not state by itself. The validator checks them unless noted:
+
+- A batch has 1 to 100 ops. The grammar accepts any number, so that the refusal can be `batch-size` rather than `syntax`.
 - Aliases are valid only inside a batch.
+- Which header fields are required.
+- A desk name uses only letters, digits, `-` and `_`. An unquoted header value may also use `.`, `/` and `,`, and nothing else.
+- Any lexer or parser error refuses the input. The reference parser must turn off or override ANTLR's default error recovery.
+- A record can still vary in property order, optional quoting and JSON value spelling, so a canonical form for these is still to be written.
 
 ### Conformance tests
 
-The test cases are published with the grammar and versioned with it. Each case is data, so any implementation can run it:
+The test cases are published with the grammar and versioned with it. They run against the parser generated from `grammar/SysteMirageLine.g4`. Each case is data, so any other implementation can run it too:
 
 - valid text and the expected records as JSON;
 - records as JSON and the expected canonical text, including A to B to A;
@@ -772,4 +824,4 @@ The SysML v2 form of the package, stubs and metadata still needs a parser check.
 11. **Adopted default.** The platform model uses profile `plat`, a small extension of `sys`, with the same SysML v2 mapping.
 12. **Adopted default.** Form A is adopted now; realistic token counts, edit success rate and refusal recovery are measured against B and C before the first release, with no numeric thresholds (section 6).
 13. **Decided.** Circuits (`ckt`) is the second profile, after systems (`sys`).
-14. **Adopted default.** ABNF is the normative notation for form A and its ops; JSON Schema is the normative notation for the JSON encoding.
+14. **Decided.** An ANTLR 4 grammar file (`grammar/SysteMirageLine.g4`) is the normative specification for form A and its ops, and the reference parser is generated from it; JSON Schema specifies the JSON encoding.
