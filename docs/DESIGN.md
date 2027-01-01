@@ -183,30 +183,29 @@ package <p1> Plant {
 
 ### Size measurement
 
-These are **proxy counts, not model tokens**: no tokenizer was available where this draft was written. The blocks are counted as printed above, without code fences or a final newline. *Words* are whitespace-separated. *Lexical tokens* count each run of ASCII letters as one, each run of digits as one and each other non-space character as one; spaces and line breaks count zero.
+Tokens are counted with tiktoken 0.14.0, using the `o200k_base` and `cl100k_base` encodings. Both gave the same numbers here, so each is shown once. Other tokenizers may count differently. The blocks are counted as printed above, without code fences or a final newline.
 
 | Reading the whole example | A lines | B JSON | C keyword |
 |---|---|---|---|
+| Tokens | 134 | 284 | 146 |
 | Characters | 383 | 847 | 447 |
-| Words | 75 | 20 | 71 |
-| Lexical tokens | 131 | 506 | 130 |
 
-The write cost is for one change, the value of attribute `mass` from 4.2 to 4.5, as lexical tokens (characters in brackets). Only text the writer must produce is counted; batch headers, tool-call wrappers and replies are left out.
+The write cost is for one change, the value of attribute `mass` from 4.2 to 4.5, in tokens (characters in brackets). Only text the writer must produce is counted; batch headers, tool-call wrappers and replies are left out.
 
 | What the writer produces | A lines | B JSON | C keyword |
 |---|---|---|---|
-| Id-addressed op | 8 (16) | 32 (44) | no op form |
-| Text replacement: old line and new line | 34 (108) | 120 (214) | 32 (94) |
-| Whole block again | 131 (383) | 506 (847) | 130 (447) |
+| Id-addressed op | 8 (16) | 18 (44) | no op form |
+| Text replacement: old line and new line | 34 (108) | 68 (214) | 34 (94) |
 
 The A op is `set a2 value=4.5`. The B op is `{"op":"set","id":"a2","props":{"value":4.5}}`. A replacement line is counted without its indentation or trailing comma.
 
 What the numbers do and do not show:
 
-- A and C read about the same. C has more characters and A one more lexical token, so this example does not separate them.
-- B is much larger on lexical tokens. Real tokenizers merge common punctuation runs, so the proxy probably overstates B's gap. Words understate B, which has few spaces.
-- The small write comes from addressing a record by id, not from shorter lines: a text replacement costs about the same in A and C.
-- One small example is not a benchmark. Real-tokenizer counts on realistic desk reads and writes are still needed (open decision 12).
+- A reads a little smaller than C (134 against 146 tokens). On one example this is a small gap.
+- B is about twice the size of A to read (284 against 134 tokens).
+- Writing the whole block again would cost about as much as reading it, far more than either small write.
+- The small write comes from addressing a record by id, not from shorter lines: a text replacement costs the same in A and C.
+- One small example is not a benchmark. Counts on realistic desk reads and writes are still needed (open decision 12).
 
 ## 6. Recommendation
 
@@ -214,11 +213,11 @@ The candidates are scored against the three primary requirements: 3 is best, 1 i
 
 | Primary requirement (priority) | A lines | B JSON | C keyword | Best |
 |---|---|---|---|---|
-| Token efficiency (1) | **3**: 131 to read, 8 to write the change | **1**: 506 to read, 32 to write | **2**: 130 to read, but no op form; 32 to replace a line | A |
+| Token efficiency (1) | **3**: 134 tokens to read, 8 to write the change | **1**: 284 to read, 18 to write | **2**: 146 to read; no op form, so 34 to replace a line | A |
 | Accuracy (2) | **3**: line based; references and edits by id, checked against a base revision | **3**: the same records and ops, read by any JSON parser | **1**: references by name, ownership by nesting, text edits with no base revision | A and B |
 | Grammar standards (3) | **1**: a new grammar, to be specified and tested from nothing | **3**: JSON (RFC 8259) with JSON Schema; only the record meanings are new | **2**: familiar SysML v2 keywords, but the subset would still need its own specification | B |
 
-Form A wins on token efficiency, shares first place on accuracy and is last on grammar standards. The requirements are in priority order, so A is the native form, and its weak score is work to do: a published grammar and a conformance suite (section 12). B keeps the standards strength as an exact encoding of A. A and C read at nearly the same size, so the choice between them rests on writes and accuracy, not on reads.
+Form A wins on token efficiency, shares first place on accuracy and is last on grammar standards. The requirements are in priority order, so A is the native form, and its weak score is work to do: a published grammar and a conformance suite (section 12). B keeps the standards strength as an exact encoding of A. B writes the change in fewer tokens than C (18 against 34) but ranks below it on token efficiency, because it takes about twice as many to read. A reads only a little smaller than C, so the choice between those two rests mainly on writes and accuracy.
 
 **Proposed: form A, one element or one typed edge per line, keyed by stable id, as the native form for reads and writes. Form B is an exact, mechanical JSON encoding of the same records and ops, for tool interfaces. Op batches are typed op lines (or the same ops in JSON) against a base revision. SysML v2 stays the exchange form and is not used as the edit form.**
 
@@ -720,6 +719,6 @@ The grammar version is the core version plus the version of each profile in use,
 9. How long is the deprecation window for a previous major version?
 10. When may an import retire records that are absent from the incoming text?
 11. Is the platform model its own profile or an extension of `sys`?
-12. Section 5 has only proxy counts on one small example. What must form A pass against B and C before it is adopted: real-tokenizer counts on realistic desk reads and writes, edit success rate, refusal recovery?
+12. Section 5 counts real tokenizer tokens, but on one small example. What further measures must form A pass against B and C before it is adopted: token counts on realistic desk reads and writes, edit success rate, refusal recovery?
 13. Which profile comes second after `sys`, as the test that the core is really shared?
 14. Is ABNF the normative notation for form A, with JSON Schema for the JSON encoding?
